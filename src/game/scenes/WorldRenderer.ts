@@ -1,0 +1,101 @@
+import Phaser from 'phaser';
+import { ARENA_WIDTH, type LevelConfig } from '../config/level';
+
+export class WorldRenderer {
+  private objects: Phaser.GameObjects.GameObject[] = [];
+  constructor(private scene: Phaser.Scene) {}
+  clear() { this.objects.forEach(object => object.destroy()); this.objects = []; }
+  draw(level: LevelConfig) {
+    this.clear();
+    const g = this.scene.add.graphics().setDepth(-100);
+    this.objects.push(g);
+    g.fillStyle(level.tint).fillRect(0, 0, 3300, 600);
+    // Deterministic skyline and windows keep the entire setting asset-free.
+    for (let i = 0; i < 35; i++) {
+      const x = i * 107 - 20, h = 80 + (i * 67 % 150);
+      g.fillStyle(i % 2 ? 0x1b2332 : 0x202638).fillRect(x, 260 - h, 95, h + 100);
+      g.fillStyle(0x827b68, .35);
+      for (let row = 0; row < 9; row++) for (let col = 0; col < 5; col++) if ((row * 7 + col * 3 + i) % 4 === 0) g.fillRect(x + 12 + col * 16, 273 - h + row * 23, 5, 10);
+    }
+    for (let arena = 0; arena < 3; arena++) {
+      const b = arena * ARENA_WIDTH;
+      g.fillStyle(0x252934).fillRect(b, 160, 360, 213);
+      g.fillStyle(0x30313b).fillRect(b + 4, 165, 350, 8);
+      g.fillStyle(0x1a202b).fillRect(b + 380, 195, 340, 180);
+      g.fillStyle(0x2d2d37).fillRect(b + 735, 118, 300, 260);
+      g.lineStyle(1, 0x63606a, .15);
+      for (let y = 185; y < 365; y += 18) { g.lineBetween(b, y, b + 360, y); for (let x = 0; x < 360; x += 42) g.lineBetween(b + x + (y % 36 ? 21 : 0), y, b + x + (y % 36 ? 21 : 0), y + 18); }
+      // Storefront and metal shutter.
+      g.fillStyle(0x121720).fillRect(b + 48, 235, 240, 136);
+      g.fillStyle(0x303540).fillRect(b + 56, 244, 224, 120);
+      g.lineStyle(2, 0x151d28);
+      for (let y = 248; y < 360; y += 8) g.lineBetween(b + 57, y, b + 279, y);
+      this.sign(b + 167, 211, level.signs[arena], level.accent, 25);
+      this.sign(b + 168, 230, level.id === 'district' ? 'OPEN LATE  /  24 HOURS' : level.id === 'docks' ? 'DOCK AUTHORITY / 09' : 'STEEL WORKS / DANGER', '#9b8c9a', 8);
+      // Fire escape, lit windows, doors.
+      for (let k = 0; k < 3; k++) {
+        g.fillStyle(0x111723).fillRect(b + 760 + k * 85, 156, 58, 75);
+        g.fillStyle(0x826a58, .6).fillRect(b + 766 + k * 85, 162, 45, 58);
+        g.fillStyle(0x242634).fillRect(b + 787 + k * 85, 158, 4, 73);
+      }
+      g.fillStyle(0x101722).fillRect(b + 826, 271, 96, 101);
+      g.fillStyle(0x384048).fillRect(b + 832, 277, 84, 95);
+      g.fillStyle(0x181d28).fillRect(b + 840, 284, 68, 48);
+      g.fillStyle(0xc7cc9a).fillRect(b + 898, 341, 5, 4);
+      this.sign(b + 880, 254, 'NO ENTRY', '#b4bd9b', 10);
+      g.lineStyle(3, 0x111824).lineBetween(b + 410, 254, b + 696, 254);
+      for (let x = 420; x < 700; x += 24) g.lineBetween(b + x, 227, b + x, 254);
+      g.lineBetween(b + 450, 254, b + 590, 340);
+      g.lineBetween(b + 485, 254, b + 625, 340);
+      for (let i = 0; i < 8; i++) g.lineBetween(b + 454 + i * 18, 260 + i * 11, b + 487 + i * 18, 260 + i * 11);
+      this.sign(b + 530, 305, level.id === 'foundry' ? 'THE REGENT AWAITS' : level.id === 'docks' ? 'NO SAFE HARBOR' : 'THE NIGHT IS OURS', '#6d6379', 18, -.06);
+      if (level.id === 'docks') {
+        g.fillStyle(0x253f4b).fillRect(b + 35, 283, 280, 87);
+        g.lineStyle(2, 0x3b5962);
+        for (let x = 48; x < 310; x += 17) g.lineBetween(b + x, 288, b + x, 367);
+        this.sign(b + 170, 324, 'CARGO / 07', '#83b9c6', 16);
+        g.lineStyle(5, 0x141e29).lineBetween(b + 580, 100, b + 580, 218).lineBetween(b + 580, 100, b + 720, 100);
+        g.lineStyle(2, 0x576d76).lineBetween(b + 702, 100, b + 702, 185);
+      } else if (level.id === 'foundry') {
+        for (let i = 0; i < 3; i++) {
+          g.fillStyle(0x34313a).fillRect(b + 390 + i * 83, 124, 32, 247);
+          g.fillStyle(0x171e28).fillRect(b + 386 + i * 83, 123, 40, 8);
+          g.fillStyle(0xfca365, .2).fillRect(b + 394 + i * 83, 300, 24, 66);
+        }
+        g.lineStyle(5, 0x53505a).lineBetween(b + 738, 278, b + 1028, 278);
+        this.sign(b + 880, 300, 'HIGH VOLTAGE', '#e4a074', 13);
+      }
+      // Sidewalk, tarmac and wet neon reflections.
+      g.fillStyle(0x343741).fillRect(b, 373, ARENA_WIDTH, 18);
+      g.fillStyle(0x111821).fillRect(b, 391, ARENA_WIDTH, 209);
+      g.fillStyle(0x57606a).fillRect(b, 378, ARENA_WIDTH, 3);
+      g.fillStyle(0x262d36).fillRect(b, 391, ARENA_WIDTH, 3);
+      g.lineStyle(1, 0x48505c, .2);
+      for (let x = 0; x < ARENA_WIDTH; x += 100) g.lineBetween(b + x, 380, b + x - 20, 392);
+      for (let i = 0; i < 65; i++) {
+        const x = b + (i * 73 % 1050), y = 405 + (i * 31 % 170);
+        g.fillStyle(i % 3 ? 0x89948b : 0xd494ac, i % 3 ? .06 : .1).fillRect(x, y, 8 + i % 9 * 9, 2);
+      }
+      g.fillStyle(0x7c6c71, .15).fillEllipse(b + 172, 435, 224, 16);
+      g.fillStyle(0xd29ab7, .07).fillEllipse(b + 168, 475, 150, 22);
+      g.fillStyle(0xb1b79b, .16);
+      for (let i = 0; i < 5; i++) g.fillRect(b + 130 + i * 230, 571, 94, 4);
+      // Street light and dumpster.
+      g.fillStyle(0x111722).fillRect(b + 708, 211, 7, 174).fillRect(b + 680, 205, 40, 7);
+      g.fillStyle(0xe6ddad).fillRect(b + 678, 211, 28, 4);
+      g.fillStyle(0xdfe6bb, .025).fillTriangle(b + 691, 215, b + 601, 418, b + 786, 418);
+      g.fillStyle(0x2d433f).fillRect(b + 407, 330, 77, 47);
+      g.fillStyle(0x3d5550).fillRect(b + 401, 326, 89, 8);
+      g.fillStyle(0x152922).fillRect(b + 416, 342, 5, 30).fillRect(b + 470, 342, 5, 30);
+      g.fillStyle(0x0b1119).fillRect(b + 412, 375, 10, 8).fillRect(b + 472, 375, 10, 8);
+      this.sign(b + 953, 346, `SECTOR 0${arena + 1}`, '#707886', 9);
+    }
+    // Overhead cables.
+    g.lineStyle(2, 0x080e18, .9);
+    for (let x = 0; x < 3300; x += 420) { g.beginPath(); g.moveTo(x, 100); g.lineTo(x + 210, 137); g.lineTo(x + 420, 115); g.strokePath(); }
+  }
+  private sign(x: number, y: number, text: string, color: string, size: number, rotation = 0) {
+    const label = this.scene.add.text(x, y, text, { fontFamily: 'monospace', fontSize: size, color, fontStyle: 'bold', letterSpacing: size > 15 ? 3 : 1 }).setOrigin(.5).setDepth(-90).setRotation(rotation);
+    this.objects.push(label);
+  }
+}
