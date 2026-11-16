@@ -74,6 +74,44 @@ export class StreetScene extends Phaser.Scene {
       if (this.mode !== 'start' || i > this.progress.data.unlocked) return;
       this.selectedLevel = i; this.levelIndex = i; this.world.draw(LEVELS[i]); this.renderSelection(); this.refreshHUD();
     }));
+    const menuKeyboard = (event: KeyboardEvent) => {
+      if (this.mode === 'playing') return;
+      const code = event.code;
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter', 'NumpadEnter', 'Escape', 'KeyR'].includes(code)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+      if (this.mode === 'start' && (code === 'ArrowLeft' || code === 'ArrowRight')) {
+        const index = Phaser.Math.Clamp(this.selectedLevel + (code === 'ArrowRight' ? 1 : -1), 0, this.progress.data.unlocked);
+        document.getElementById(`stage-${index}`)?.click();
+        document.getElementById(`stage-${index}`)?.focus({ preventScroll: true });
+        return;
+      }
+      const actions = Array.from(document.querySelectorAll<HTMLButtonElement>('#overlay button'))
+        .filter(button => !button.disabled && button.getClientRects().length > 0);
+      if (code.startsWith('Arrow')) {
+        const index = actions.indexOf(document.activeElement as HTMLButtonElement);
+        const direction = code === 'ArrowUp' || code === 'ArrowLeft' ? -1 : 1;
+        const target = actions[(index + direction + actions.length) % actions.length];
+        target?.focus({ preventScroll: true });
+        if (target?.id.startsWith('stage-')) target.click();
+      } else if (code === 'Escape') {
+        if (this.mode === 'pause') this.resume();
+        else if (this.mode !== 'start') this.showHome();
+      } else if (code === 'KeyR') {
+        if (this.mode !== 'start') this.startRun(this.levelIndex);
+      } else {
+        const focused = document.activeElement as HTMLButtonElement;
+        // Confirming a selected territory starts it; choosing it already updates selection.
+        if (actions.includes(focused) && !focused.id.startsWith('stage-')) focused.click();
+        else {
+          if (actions.includes(focused)) focused.click();
+          document.getElementById('play')?.click();
+        }
+      }
+    };
+    window.addEventListener('keydown', menuKeyboard, true);
+    this.handlers.push(() => window.removeEventListener('keydown', menuKeyboard, true));
     const blur = () => { if (this.mode === 'playing') this.pauseRun(); this.controls.clear(); };
     window.addEventListener('blur', blur);
     this.handlers.push(() => window.removeEventListener('blur', blur));
@@ -181,10 +219,13 @@ export class StreetScene extends Phaser.Scene {
       if (this.controls.special && canUseSpecial(p.energy, now, p.lastSpecial)) {
         p.energy = spendSpecial(p.energy); p.lastSpecial = now;
         p.attackAt = now; p.attackResolved = false; p.state = 'attack'; this.specialAttack = true;
+        Object.assign(p.appearance, { attack: 'special', windup: 140, recovery: 340 });
         p.invulnerableUntil = Math.max(p.invulnerableUntil, now + 480);
         this.combo.reset(); this.comboUntil = 0;
       } else if (this.controls.attack && canAttack(now, p.lastAttack, this.attack?.cooldown ?? 350)) {
-        this.attack = this.combo.next(now); this.comboUntil = now + COMBO_WINDOW;
+        this.attack = this.combo.next(now);
+        Object.assign(p.appearance, { attack: ['jab', 'hook', 'finisher'][this.attack.index - 1], windup: this.attack.windup, recovery: this.attack.recovery });
+        this.comboUntil = now + COMBO_WINDOW;
         p.lastAttack = now; p.attackAt = now; p.attackResolved = false; p.state = 'attack'; this.specialAttack = false;
       }
     }
@@ -218,6 +259,7 @@ export class StreetScene extends Phaser.Scene {
   private resolveEnemyAttack(enemy: Enemy, now: number, dt: number) {
     const elapsed = now - enemy.attackAt, windup = enemyWindup(enemy);
     const p = this.player;
+    Object.assign(enemy.appearance, { attack: enemy.attackStyle === 'melee' ? 'jab' : enemy.attackStyle, windup, recovery: enemy.attackStyle === 'charge' ? 480 : 270 });
     this.drawTelegraph(enemy, Math.min(1, elapsed / windup));
     if (enemy.attackStyle === 'charge') {
       if (elapsed >= windup && elapsed < windup + 300) {

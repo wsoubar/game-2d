@@ -51,10 +51,29 @@ try {
   await page.goto(url);
   await page.waitForSelector('canvas');
   await page.waitForTimeout(300);
+  for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [1024, 600]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(200);
+    const fit = await page.evaluate(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const arena = rect('.viewport'), canvas = rect('canvas'), menu = rect('.menu-inner');
+      return {
+        pageFits: document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth,
+        canvasFits: canvas.top >= arena.top - 1 && canvas.bottom <= arena.bottom + 1 && canvas.left >= arena.left - 1 && canvas.right <= arena.right + 1,
+        menuFits: menu.top >= arena.top - 1 && menu.bottom <= arena.bottom + 1,
+      };
+    });
+    await page.screenshot({ path: resolve(output, `desktop-${width}x${height}.png`), fullPage: true });
+    assert.deepEqual(fit, { pageFits: true, canvasFits: true, menuFits: true }, `desktop ${width}x${height}`);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(200);
   await page.screenshot({ path: resolve(output, 'menu.png'), fullPage: true });
   assert.equal(await page.locator('#stage-1').isDisabled(), true);
   assert.equal(await page.locator('#stage-2').isDisabled(), true);
-  await page.getByRole('button', { name: /INICIAR JOGO/ }).click();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator('#stage-0').getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('Enter');
 
   await page.keyboard.down('d');
   await page.waitForTimeout(250);
@@ -75,7 +94,15 @@ try {
   assert.ok(keyboardCombo > 0);
   await page.keyboard.press('Escape');
   assert.match(await page.locator('#menu-title').innerText(), /PAUSA/);
-  await page.getByRole('button', { name: /CONTINUAR/ }).click();
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.locator('#menu-restart').evaluate(button => button === document.activeElement), true);
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Space');
+  assert.equal(await page.locator('#overlay').isVisible(), false);
+  await page.keyboard.press('Escape');
+  await page.locator('#overlay').waitFor({ state: 'visible' });
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#overlay').isVisible(), false);
   await page.getByRole('button', { name: 'Reiniciar fase', exact: true }).click();
   console.log('real keyboard movement, combo and pause passed');
 
@@ -134,6 +161,54 @@ try {
   assert.equal(basic.locked, true);
   console.log('special, pickups, pause, locked stage, audio', basic);
 
+  // Capture all five silhouettes in both directions and representative animation poses.
+  for (const sheet of [0, 1]) {
+    await page.evaluate(async sheet => {
+      const { game } = await import(document.querySelector('script[type="module"][src*="main.ts"]').src);
+      const { Player } = await import('/src/game/entities/Player.ts');
+      const { Enemy } = await import('/src/game/entities/Enemy.ts');
+      const scene = game.scene.getScene('Street');
+      scene.cameras.main.flashEffect.reset();
+      scene.cameras.main.shakeEffect.reset();
+      const previous = scene.children.list.map(object => [object, object.visible]);
+      previous.forEach(([object]) => object.setVisible(false));
+      const created = [];
+      created.push(scene.add.graphics().setDepth(-200).fillStyle(0x202b3b).fillRect(0, 0, 1120, 600));
+      const names = ['PROTAGONISTA', 'BRIGÃO', 'BRUTAMONTES', 'CORREDOR', 'REGENTE'];
+      const states = sheet ? ['walk', 'hurt', 'attack'] : ['idle', 'attack', 'dead'];
+      for (let col = 0; col < 5; col++) {
+        created.push(scene.add.text(110 + col * 220, 17, names[col], { fontSize: '14px', color: '#dce6f0' }).setOrigin(.5));
+        for (let row = 0; row < 3; row++) {
+          const fighter = col === 0 ? new Player(scene, 110, 200) : new Enemy(scene, 110, 200, ['brawler', 'bruiser', 'runner', 'warden'][col - 1]);
+          fighter.x = 110 + col * 220; fighter.y = 198 + row * 180;
+          fighter.facing = sheet ? -1 : 1; fighter.state = states[row];
+          if (fighter.state === 'dead') { fighter.hp = 0; fighter.deadAt = 780; }
+          if (fighter.state === 'hurt') fighter.hurtUntil = 1140;
+          fighter.attackAt = 840;
+          Object.assign(fighter.appearance, { attack: sheet ? 'special' : 'finisher', windup: 100, recovery: 290 });
+          fighter.draw(1000); created.push(fighter.graphics);
+          created.push(scene.add.text(fighter.x, fighter.y + 20, states[row], { fontSize: '12px', color: '#9cafc4' }).setOrigin(.5));
+        }
+      }
+      scene.__restorePortraits = () => {
+        created.forEach(object => object.destroy());
+        previous.forEach(([object, visible]) => object.setVisible(visible));
+      };
+    }, sheet);
+    // The stopped game loop needs one render without advancing gameplay.
+    await page.evaluate(async () => {
+      const { game } = await import(document.querySelector('script[type="module"][src*="main.ts"]').src);
+      game.renderer.preRender();
+      game.scene.render(game.renderer);
+      game.renderer.postRender();
+    });
+    await page.locator('canvas').screenshot({ path: resolve(output, `characters-${sheet}.png`) });
+    await page.evaluate(async () => {
+      const { game } = await import(document.querySelector('script[type="module"][src*="main.ts"]').src);
+      const scene = game.scene.getScene('Street'); scene.__restorePortraits(); delete scene.__restorePortraits;
+    });
+  }
+
   // Start each stage through the visible UI; accelerate only frames and reposition
   // the player to keep the test quick while normal damage/cooldowns/gates run.
   await page.getByRole('button', { name: 'Reiniciar fase', exact: true }).click();
@@ -189,7 +264,21 @@ try {
     assert.ok(result.combos.includes(3));
     if (stage < 2) {
       assert.equal(result.progress.unlocked, stage + 1);
-      await page.getByRole('button', { name: /PRÓXIMA FASE/ }).click();
+      assert.equal(await page.getByRole('button', { name: /PRÓXIMA FASE/ }).isVisible(), true);
+      assert.match(await page.locator('#menu-note').innerText(), /ESPAÇO OU ENTER: PRÓXIMA FASE/);
+      // Holding the attack key at completion must not skip the result screen.
+      await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', repeat: true, bubbles: true, cancelable: true })));
+      assert.equal(await page.locator('#overlay').isVisible(), true);
+      await page.keyboard.press(stage === 0 ? 'Space' : 'Enter');
+      assert.equal(await page.locator('#overlay').isVisible(), false);
+      const next = await page.evaluate(async () => {
+        const { game } = await import(document.querySelector('script[type="module"][src*="main.ts"]').src);
+        const scene = game.scene.getScene('Street');
+        return { level: scene.levelIndex, mode: scene.mode, state: scene.player.state };
+      });
+      assert.deepEqual(next, { level: stage + 1, mode: 'playing', state: 'idle' });
+      await page.keyboard.press('Enter');
+      assert.equal(await page.locator('#overlay').isVisible(), false);
     } else {
       assert.equal(result.bossSeen, true);
       assert.equal(result.enraged, true);
@@ -203,7 +292,9 @@ try {
     game.loop.start(game.step.bind(game));
   });
   await page.screenshot({ path: resolve(output, 'win.png'), fullPage: true });
-  await page.getByRole('button', { name: 'SELECIONAR FASE' }).click();
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.locator('#menu-home').evaluate(button => button === document.activeElement), true);
+  await page.keyboard.press('Enter');
   assert.equal(await page.locator('#stage-2').isDisabled(), false);
   await page.locator('#sound').click();
   await page.reload();
@@ -213,8 +304,16 @@ try {
   assert.equal(await page.locator('#stage-2').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'false');
 
-  await page.locator('#stage-1').click();
-  await page.getByRole('button', { name: /INICIAR JOGO/ }).click();
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await page.locator('#stage-1').getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator('#stage-2').getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await page.locator('#stage-0').getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.locator('#stage-1').getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('Space');
   const restored = await page.evaluate(async () => {
     const { game } = await import(document.querySelector('script[type="module"][src*="main.ts"]').src);
     game.loop.stop();
@@ -244,7 +343,13 @@ try {
   assert.equal(loss.unlocked, 2);
   console.log('AI damage and loss', loss);
 
-  await page.getByRole('button', { name: /TENTAR NOVAMENTE/ }).click();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#stage-select').isVisible(), true);
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Pausar jogo' }).click();
+  await page.keyboard.press('r');
+  assert.equal(await page.locator('#overlay').isVisible(), false);
   const restart = await page.evaluate(async () => {
     const { game } = await import(document.querySelector('script[type="module"][src*="main.ts"]').src);
     const scene = game.scene.getScene('Street');

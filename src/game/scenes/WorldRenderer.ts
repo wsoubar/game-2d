@@ -19,8 +19,8 @@ export class WorldRenderer {
     }
     for (let arena = 0; arena < 3; arena++) {
       const b = arena * ARENA_WIDTH;
-      g.fillStyle(0x252934).fillRect(b, 160, 360, 213);
-      g.fillStyle(0x30313b).fillRect(b + 4, 165, 350, 8);
+      g.fillStyle(0x29303d).fillRect(b, 160, 360, 213);
+      g.fillStyle(0x384151).fillRect(b + 4, 165, 350, 8);
       g.fillStyle(0x1a202b).fillRect(b + 380, 195, 340, 180);
       g.fillStyle(0x2d2d37).fillRect(b + 735, 118, 300, 260);
       g.lineStyle(1, 0x63606a, .15);
@@ -66,9 +66,9 @@ export class WorldRenderer {
         this.sign(b + 880, 300, 'HIGH VOLTAGE', '#e4a074', 13);
       }
       // Sidewalk, tarmac and wet neon reflections.
-      g.fillStyle(0x343741).fillRect(b, 373, ARENA_WIDTH, 18);
-      g.fillStyle(0x111821).fillRect(b, 391, ARENA_WIDTH, 209);
-      g.fillStyle(0x57606a).fillRect(b, 378, ARENA_WIDTH, 3);
+      g.fillStyle(0x3c4553).fillRect(b, 373, ARENA_WIDTH, 18);
+      g.fillStyle(0x151e2b).fillRect(b, 391, ARENA_WIDTH, 209);
+      g.fillStyle(0x69788a).fillRect(b, 378, ARENA_WIDTH, 3);
       g.fillStyle(0x262d36).fillRect(b, 391, ARENA_WIDTH, 3);
       g.lineStyle(1, 0x48505c, .2);
       for (let x = 0; x < ARENA_WIDTH; x += 100) g.lineBetween(b + x, 380, b + x - 20, 392);

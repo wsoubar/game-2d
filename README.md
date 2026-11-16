@@ -36,6 +36,11 @@ O teste sobe um Vite isolado em `127.0.0.1:4175`, usa um contexto limpo do Chrom
 | WASD ou setas | Andar na horizontal e na profundidade |
 | J ou espaço | Combo frontal de três golpes; segurar encadeia automaticamente |
 | K | Especial circular, custo de 35 de energia |
+| ← / → na seleção de fases | Escolher uma fase desbloqueada |
+| ↑ / ↓ nos menus | Navegar entre as opções |
+| Enter / espaço nos menus | Confirmar a opção; iniciar a fase selecionada |
+| R nas telas de pausa e resultado | Repetir a fase atual |
+| Esc nas telas de resultado | Voltar à seleção de fases |
 | Esc ou Ⅱ | Pausar/continuar |
 | ↻ | Reiniciar a fase atual |
 | ♪ | Ativar/silenciar sons; preferência salva |
@@ -103,7 +108,8 @@ src/
     types/index.ts              # contratos comuns
     scenes/StreetScene.ts       # integração, ciclo da fase e resolução de golpes
     scenes/WorldRenderer.ts     # cenário extraído da cena, temas das três fases
-    entities/Fighter.ts         # estado comum e silhuetas animadas
+    entities/Fighter.ts         # estado comum e apresentação visual
+    rendering/FighterRenderer.ts # cartum articulado, roupas, sombras e poses
     entities/Player.ts          # energia e timestamp do especial
     entities/Enemy.ts           # perfil, telegraph, padrão e fúria
     systems/CombatSystem.ts     # regras puras de dano, tempo e alcance
@@ -132,6 +138,7 @@ Os efeitos sonoros são sintetizados por Web Audio, sem arquivos externos, e só
 - **Teste de navegador aprovado:** custo do especial, coleta, pausa, bloqueio de fases, nove arenas, combos, chefão/fúria, vitória, derrota, reinício, seleção e persistência após reload, incluindo mute. Sem exceções de JavaScript observadas. Web Audio chegou ao estado `running`; a qualidade audível não foi avaliada automaticamente.
 - A campanha foi validada com frames acelerados e reposicionamento assistido, mantendo timing, dano e progressão normais. O balanceamento ainda merece partidas humanas completas.
 - Capturas em desktop e 390 px; layout sem overflow horizontal. Toque não foi validado em aparelho físico.
-- Arte geométrica original; cenários compartilham a base urbana com variações de tema, estruturas e letreiros.
+- Personagens originais em cartum desenhado em código, com contorno suavizado, roupas, sombras e membros articulados. Repouso, caminhada, combo, especial, dano e queda usam o relógio de gameplay; os ataques acompanham preparação e recuperação do combate. Os cenários preservam a base urbana com pequenos ajustes de paleta.
+- O teste de navegador também gera `test-results/characters-0.png` e `characters-1.png`, com os cinco personagens em poses e direções diferentes para revisão visual.
 - Sem pulo, gamepad, trilha, multiplayer ou backend. IA simples, sem navegação por obstáculos; separação suave não impede toda sobreposição.
 - As fontes Google são opcionais e possuem alternativas locais.

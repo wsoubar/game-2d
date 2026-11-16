@@ -62,12 +62,20 @@ export function showScreen(screen: Screen, score = 0, best = 0, levelIndex = 0) 
   $('menu-restart').hidden = screen !== 'pause';
   $('menu-home').hidden = screen === 'start';
   $('stage-select').hidden = screen !== 'start';
-  $('menu-note').textContent = screen === 'start' ? '03 FASES / COMBO ×3 / PROGRESSO LOCAL' : 'J / ESPAÇO: COMBO · K: ESPECIAL · ESC: PAUSA';
+  $('menu-note').textContent = {
+    start: '← →: FASE · ↑ ↓: OPÇÕES · ENTER / ESPAÇO: JOGAR',
+    pause: '↑ ↓: OPÇÕES · ENTER / ESPAÇO: CONFIRMAR · ESC: CONTINUAR · R: REINICIAR',
+    cleared: 'ESPAÇO OU ENTER: PRÓXIMA FASE · ↑ ↓: OPÇÕES · R: REPETIR · ESC: FASES',
+    won: '↑ ↓: OPÇÕES · ENTER / ESPAÇO: CONFIRMAR · R: REPETIR · ESC: FASES',
+    lost: '↑ ↓: OPÇÕES · ENTER / ESPAÇO: CONFIRMAR · R: TENTAR NOVAMENTE · ESC: FASES',
+  }[screen];
+  $('play').focus({ preventScroll: true });
   $('status').textContent = { start: 'ESCOLHA SEU TERRITÓRIO', pause: 'JOGO PAUSADO', cleared: 'PRÓXIMA FASE DESBLOQUEADA', won: 'DISTRITO LIBERADO', lost: 'FIM DE JOGO' }[screen];
   ($('pause') as HTMLButtonElement).disabled = screen !== 'pause';
   ($('restart') as HTMLButtonElement).disabled = screen === 'start';
 }
 export function hideScreen() {
+  if ($('overlay').contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
   $('overlay').hidden = true;
   ($('pause') as HTMLButtonElement).disabled = false;
   ($('restart') as HTMLButtonElement).disabled = false;
