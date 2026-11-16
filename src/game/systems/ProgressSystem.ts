@@ -1,3 +1,5 @@
+import { LEVELS } from '../config/level';
+
 export interface ProgressData {
   version: 2;
   /** Highest unlocked level, zero based. */
@@ -9,7 +11,7 @@ export interface ProgressData {
 
 export const PROGRESS_KEY = 'neon-district.progress.v2';
 type ProgressStorage = Pick<Storage, 'getItem' | 'setItem'>;
-const LEVEL_COUNT = 3;
+const LEVEL_COUNT = LEVELS.length;
 
 function scoreValue(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value)
@@ -17,7 +19,7 @@ function scoreValue(value: unknown): number {
 }
 
 function defaultProgress(): ProgressData {
-  return { version: 2, unlocked: 0, best: 0, levelBest: [0, 0, 0], muted: false };
+  return { version: 2, unlocked: 0, best: 0, levelBest: Array(LEVEL_COUNT).fill(0), muted: false };
 }
 
 function browserStorage(): ProgressStorage | undefined {
@@ -42,6 +44,9 @@ export class ProgressSystem {
             ? Math.max(0, Math.min(LEVEL_COUNT - 1, Math.floor(value.unlocked))) : 0;
           this.progress.levelBest = Array.from({ length: LEVEL_COUNT }, (_, index) =>
             scoreValue(Array.isArray(value.levelBest) ? value.levelBest[index] : 0));
+          // A completed three-stage save unlocks the continuation without losing records.
+          if (Array.isArray(value.levelBest) && value.levelBest.length === 3
+            && this.progress.unlocked === 2 && this.progress.levelBest[2] > 0) this.progress.unlocked = 3;
           this.progress.best = Math.max(scoreValue(value.best), ...this.progress.levelBest);
           this.progress.muted = value.muted === true;
         }

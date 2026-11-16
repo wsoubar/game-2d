@@ -1,6 +1,6 @@
-# Neon District — Fase 2
+# Neon District — Campanha de dez fases
 
-Beat ’em up 2D original para navegador, em Phaser 3, TypeScript e Vite. A Fase 2 expande o vertical slice existente para uma campanha de três fases com nove arenas, quatro perfis de inimigos (incluindo o chefão), combo, especial, itens, sons e progresso local. Sem backend, autenticação ou assets de jogos existentes.
+Beat ’em up 2D original para navegador, em Phaser 3, TypeScript e Vite. A campanha tem dez fases com trinta arenas, quatro perfis de inimigos (incluindo o chefão), combo, especial, itens, sons e progresso local. Sem backend, autenticação ou assets de jogos existentes.
 
 ## Executar localmente
 
@@ -14,7 +14,7 @@ npm run dev
 Abra a URL informada pelo Vite, normalmente **http://localhost:5173**. Se a porta estiver ocupada, o Vite informa outra porta livre.
 
 ```sh
-npm test            # 40 testes de lógica em 7 arquivos
+npm test            # 41 testes de lógica em 7 arquivos
 npm run typecheck   # TypeScript estrito, sem emitir arquivos
 npm run build       # typecheck + build de produção em dist/
 npm run preview     # servir o build de produção
@@ -59,9 +59,16 @@ O jogador tem **120 de vida**, com **750 ms** de invulnerabilidade após receber
 | --- | --- | --- |
 | 01 · A última rua | Distrito 07, chuva e letreiros verdes | As três arenas da versão original, com 11 inimigos |
 | 02 · Maré de aço | Docas, contêineres e luz azul | Três arenas com 11 inimigos, introduzindo corredores |
-| 03 · Coração de ferro | Fundição, tubulações e brasas | Duas arenas com 8 inimigos; arena final com O Regente |
+| 03 · Coração de ferro | Fundição e tubulações | Primeiro confronto com O Regente; conclusão libera a fase 4 |
+| 04 · Mercado das sombras | Barracas, toldos e lanternas | 12 inimigos em três arenas |
+| 05 · Último trem | Metrô e composição estacionada | 13 inimigos em três arenas |
+| 06 · Alta tensão | Transformadores e subestação | 14 inimigos em três arenas |
+| 07 · Acima do distrito | Coberturas, antenas e ventilação | 14 inimigos em três arenas |
+| 08 · Águas escuras | Canal, grades e comportas | 14 inimigos em três arenas |
+| 09 · Linha de ruptura | Pátio ferroviário e vagões | 15 inimigos em três arenas |
+| 10 · O amanhecer do distrito | Fortaleza e portões dourados | Duas arenas com 10 inimigos e confronto final com O Regente |
 
-Derrote a onda inteira para abrir o gate e avance à direita. Limpar uma arena intermediária recupera 14 de vida. Concluir uma fase concede bônus de 500 mais 5 por ponto de vida restante e abre uma tela com a próxima fase. Cada fase começa com vida e energia restauradas e pontuação zerada. A seleção do menu permite repetir qualquer fase desbloqueada.
+Derrote a onda inteira para abrir o gate e avance à direita. Limpar uma arena intermediária recupera 14 de vida. Concluir uma fase concede bônus de 500 mais 5 por ponto de vida restante e abre uma tela com a próxima fase. Cada fase começa com vida e energia restauradas e pontuação zerada. A seleção do menu permite repetir qualquer fase desbloqueada. Exibe três cartões por página; as setas do teclado atravessam as páginas, e os botões ←/→ também permitem navegar. A campanha termina somente após a fase 10.
 
 ### Inimigos e chefão
 
@@ -90,6 +97,8 @@ Colete passando sobre o item na mesma faixa vertical. Planeje a coleta antes de 
 - recorde global, definido como a maior pontuação de uma fase/tentativa, incluindo derrota;
 - preferência de som.
 
+Saves da campanha de três fases preservam recordes e som e recebem sete posições adicionais para recordes. Quem concluiu a antiga fase 3 começa com a fase 4 desbloqueada; quem apenas a desbloqueou mantém a fase 3. A chave e a versão do formato são preservadas.
+
 O recorde antigo em `neon-district.best` é lido e preservado na migração. O salvamento trata JSON inválido, valores fora do limite, indisponibilidade e falhas de escrita sem impedir o jogo. A versão é explícita para futuras migrações.
 
 O progresso é um **checkpoint entre fases**, sem retomada no meio de uma arena. Reabrir o jogo seleciona a maior fase desbloqueada; uma tentativa interrompida recomeça do início da fase. Se o armazenamento estiver bloqueado, os dados funcionam apenas em memória.
@@ -107,7 +116,7 @@ src/
     config/level.ts             # campanha, temas e ondas; WAVES original
     types/index.ts              # contratos comuns
     scenes/StreetScene.ts       # integração, ciclo da fase e resolução de golpes
-    scenes/WorldRenderer.ts     # cenário extraído da cena, temas das três fases
+    scenes/WorldRenderer.ts     # cenário extraído da cena, temas das dez fases
     entities/Fighter.ts         # estado comum e apresentação visual
     rendering/FighterRenderer.ts # cartum articulado, roupas, sombras e poses
     entities/Player.ts          # energia e timestamp do especial
@@ -123,7 +132,7 @@ src/
     ui/HUD.ts                   # menus, seleção, vida, energia, combo e boss
     utils/collision.ts          # colisão lógica
     utils/pickup.ts             # regras puras de recompensa
-  tests/                        # 40 testes relevantes
+  tests/                        # 41 testes relevantes
 scripts/browser-smoke.mjs       # integração e capturas em Chromium
 ```
 
@@ -133,12 +142,12 @@ Os efeitos sonoros são sintetizados por Web Audio, sem arquivos externos, e só
 
 ## Validação e limites
 
-- **40 testes unitários passando:** os 14 originais mais 26 para combo, especial, progresso, migração, falhas de storage, IA, campanha e itens.
+- **41 testes unitários passando:** os 14 originais mais 27 para combo, especial, progresso, migração, falhas de storage, IA, campanha e itens.
 - **Typecheck e build aprovados.** O Vite emite um aviso pelo bundle do Phaser: aproximadamente 1,25 MB / 347 kB gzip.
-- **Teste de navegador aprovado:** custo do especial, coleta, pausa, bloqueio de fases, nove arenas, combos, chefão/fúria, vitória, derrota, reinício, seleção e persistência após reload, incluindo mute. Sem exceções de JavaScript observadas. Web Audio chegou ao estado `running`; a qualidade audível não foi avaliada automaticamente.
+- **Teste de navegador aprovado:** custo do especial, coleta, pausa, bloqueio de fases, trinta arenas, combos, chefão/fúria, vitória, derrota, reinício, seleção e persistência após reload, incluindo mute. Sem exceções de JavaScript observadas. Web Audio chegou ao estado `running`; a qualidade audível não foi avaliada automaticamente.
 - A campanha foi validada com frames acelerados e reposicionamento assistido, mantendo timing, dano e progressão normais. O balanceamento ainda merece partidas humanas completas.
-- Capturas em desktop e 390 px; layout sem overflow horizontal. Toque não foi validado em aparelho físico.
+- No PC, o quadro acompanha a proporção 1120×600 do canvas e a altura disponível, sem faixas laterais internas, cortes ou distorção. Verificações em 1920×1080, 1366×768, 1280×720 e 1024×600 conferem encaixe do canvas e do menu; há também captura em 390 px sem overflow horizontal. Toque não foi validado em aparelho físico.
 - Personagens originais em cartum desenhado em código, com contorno suavizado, roupas, sombras e membros articulados. Repouso, caminhada, combo, especial, dano e queda usam o relógio de gameplay; os ataques acompanham preparação e recuperação do combate. Os cenários preservam a base urbana com pequenos ajustes de paleta.
-- O teste de navegador também gera `test-results/characters-0.png` e `characters-1.png`, com os cinco personagens em poses e direções diferentes para revisão visual.
+- O teste de navegador gera `test-results/stage-01.png` até `stage-10.png` para revisar as ambientações e também gera `test-results/characters-0.png` e `characters-1.png`, com os cinco personagens em poses e direções diferentes para revisão visual.
 - Sem pulo, gamepad, trilha, multiplayer ou backend. IA simples, sem navegação por obstáculos; separação suave não impede toda sobreposição.
 - As fontes Google são opcionais e possuem alternativas locais.

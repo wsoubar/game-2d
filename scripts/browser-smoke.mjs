@@ -59,12 +59,13 @@ try {
       const arena = rect('.viewport'), canvas = rect('canvas'), menu = rect('.menu-inner');
       return {
         pageFits: document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth,
+        canvasFillsWidth: Math.abs(canvas.width - arena.width) <= 2,
         canvasFits: canvas.top >= arena.top - 1 && canvas.bottom <= arena.bottom + 1 && canvas.left >= arena.left - 1 && canvas.right <= arena.right + 1,
         menuFits: menu.top >= arena.top - 1 && menu.bottom <= arena.bottom + 1,
       };
     });
     await page.screenshot({ path: resolve(output, `desktop-${width}x${height}.png`), fullPage: true });
-    assert.deepEqual(fit, { pageFits: true, canvasFits: true, menuFits: true }, `desktop ${width}x${height}`);
+    assert.deepEqual(fit, { pageFits: true, canvasFillsWidth: true, canvasFits: true, menuFits: true }, `desktop ${width}x${height}`);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(200);
@@ -212,7 +213,15 @@ try {
   // Start each stage through the visible UI; accelerate only frames and reposition
   // the player to keep the test quick while normal damage/cooldowns/gates run.
   await page.getByRole('button', { name: 'Reiniciar fase', exact: true }).click();
-  for (let stage = 0; stage < 3; stage++) {
+  for (let stage = 0; stage < 10; stage++) {
+    await page.evaluate(async () => {
+      const { game } = await import(document.querySelector('script[type="module"][src*="main.ts"]').src);
+      const scene = game.scene.getScene('Street');
+      scene.cameras.main.flashEffect.reset();
+      scene.player.draw(scene.clock); scene.enemies.forEach(enemy => enemy.draw(scene.clock));
+      game.renderer.preRender(); game.scene.render(game.renderer); game.renderer.postRender();
+    });
+    await page.locator('canvas').screenshot({ path: resolve(output, `stage-${String(stage + 1).padStart(2, '0')}.png`) });
     const result = await page.evaluate(async () => {
       const { game } = await import(document.querySelector('script[type="module"][src*="main.ts"]').src);
       const scene = game.scene.getScene('Street');
@@ -258,18 +267,18 @@ try {
     });
     console.log('stage outcome', result);
     assert.equal(result.stage, stage);
-    assert.equal(result.mode, stage === 2 ? 'won' : 'cleared');
+    assert.equal(result.mode, stage === 9 ? 'won' : 'cleared');
     assert.equal(result.remaining, 0);
     assert.equal(result.arenas.length, 3);
     assert.ok(result.combos.includes(3));
-    if (stage < 2) {
+    if (stage < 9) {
       assert.equal(result.progress.unlocked, stage + 1);
       assert.equal(await page.getByRole('button', { name: /PRÓXIMA FASE/ }).isVisible(), true);
       assert.match(await page.locator('#menu-note').innerText(), /ESPAÇO OU ENTER: PRÓXIMA FASE/);
       // Holding the attack key at completion must not skip the result screen.
       await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', repeat: true, bubbles: true, cancelable: true })));
       assert.equal(await page.locator('#overlay').isVisible(), true);
-      await page.keyboard.press(stage === 0 ? 'Space' : 'Enter');
+      await page.keyboard.press(stage % 2 === 0 ? 'Space' : 'Enter');
       assert.equal(await page.locator('#overlay').isVisible(), false);
       const next = await page.evaluate(async () => {
         const { game } = await import(document.querySelector('script[type="module"][src*="main.ts"]').src);
@@ -279,7 +288,8 @@ try {
       assert.deepEqual(next, { level: stage + 1, mode: 'playing', state: 'idle' });
       await page.keyboard.press('Enter');
       assert.equal(await page.locator('#overlay').isVisible(), false);
-    } else {
+    }
+    if (stage === 2 || stage === 9) {
       assert.equal(result.bossSeen, true);
       assert.equal(result.enraged, true);
       assert.ok(result.bossStyles.includes('sweep'));
@@ -295,19 +305,29 @@ try {
   await page.keyboard.press('ArrowDown');
   assert.equal(await page.locator('#menu-home').evaluate(button => button === document.activeElement), true);
   await page.keyboard.press('Enter');
-  assert.equal(await page.locator('#stage-2').isDisabled(), false);
+  assert.equal(await page.locator('#stage-9').isDisabled(), false);
   await page.locator('#sound').click();
   await page.reload();
   await page.waitForSelector('canvas');
   await page.waitForTimeout(200);
-  assert.equal(await page.locator('#stage-2').isDisabled(), false);
-  assert.equal(await page.locator('#stage-2').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#stage-9').isDisabled(), false);
+  assert.equal(await page.locator('#stage-9').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'false');
 
   await page.keyboard.press('ArrowLeft');
-  assert.equal(await page.locator('#stage-1').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#stage-8').getAttribute('aria-pressed'), 'true');
   await page.keyboard.press('ArrowRight');
-  assert.equal(await page.locator('#stage-2').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#stage-9').getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Fases anteriores', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#overlay').isVisible(), true);
+  assert.equal(await page.locator('#stage-6').getAttribute('aria-pressed'), 'true');
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Fases anteriores', exact: true }).click();
+  assert.equal(await page.locator('#stage-0').getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Próximas fases', exact: true }).click();
+  assert.equal(await page.locator('#stage-3').isVisible(), true);
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await page.locator('#stage-2').isVisible(), true);
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowUp');
   assert.equal(await page.locator('#stage-0').getAttribute('aria-pressed'), 'true');
@@ -326,7 +346,7 @@ try {
     };
   });
   assert.equal(restored.stage, 1);
-  assert.equal(restored.unlocked, 2);
+  assert.equal(restored.unlocked, 9);
   assert.ok(restored.records.every(score => score > 0));
   assert.equal(restored.audioMuted, true);
   console.log('reload persistence and selection', restored);
@@ -340,12 +360,12 @@ try {
   });
   assert.equal(loss.mode, 'lost');
   assert.equal(loss.hp, 0);
-  assert.equal(loss.unlocked, 2);
+  assert.equal(loss.unlocked, 9);
   console.log('AI damage and loss', loss);
 
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#stage-select').isVisible(), true);
-  await page.keyboard.press('ArrowLeft');
+  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Pausar jogo' }).click();
   await page.keyboard.press('r');
@@ -374,6 +394,22 @@ try {
   assert.equal(horizontalOverflow, false);
   assert.deepEqual(errors, []);
   console.log('restart, mobile overflow, page errors passed');
+
+  const legacyPage = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  await legacyPage.goto(url);
+  await legacyPage.evaluate(() => localStorage.setItem('neon-district.progress.v2', JSON.stringify({
+    version: 2, unlocked: 2, best: 3550, levelBest: [2800, 2950, 3550], muted: true,
+  })));
+  await legacyPage.reload();
+  await legacyPage.waitForSelector('#stage-3[aria-pressed="true"]');
+  assert.equal(await legacyPage.locator('#stage-3').isDisabled(), false);
+  assert.equal(await legacyPage.locator('#stage-4').isDisabled(), true);
+  await legacyPage.keyboard.press('Enter');
+  assert.match(await legacyPage.locator('#level-label').innerText(), /FASE 04/);
+  await legacyPage.getByRole('button', { name: 'Pausar jogo' }).click();
+  await legacyPage.screenshot({ path: resolve(output, 'legacy-continued.png'), fullPage: true });
+  await legacyPage.close();
+  console.log('completed legacy save continues at stage four');
 } finally {
   await browser?.close();
   server?.kill('SIGTERM');

@@ -11,7 +11,7 @@ import { AudioSystem } from '../systems/AudioSystem';
 import { updateEnemyAI, enemyWindup } from '../systems/EnemyAISystem';
 import { ItemSystem, pickupReward } from '../systems/ItemSystem';
 import { PLAYER_SPEED, PLAYER_INVULNERABILITY, MAX_ENERGY, HIT_ENERGY, KILL_ENERGY } from '../config/gameplay';
-import { ARENA_WIDTH, STREET_TOP, STREET_BOTTOM, LEVELS } from '../config/level';
+import { ARENA_WIDTH, STREET_TOP, STREET_BOTTOM, LEVELS, stageNumber } from '../config/level';
 import { WorldRenderer } from './WorldRenderer';
 import { announce, hideScreen, showScreen, updateHUD, renderStageSelect, updateSoundButton } from '../ui/HUD';
 
@@ -74,6 +74,8 @@ export class StreetScene extends Phaser.Scene {
       if (this.mode !== 'start' || i > this.progress.data.unlocked) return;
       this.selectedLevel = i; this.levelIndex = i; this.world.draw(LEVELS[i]); this.renderSelection(); this.refreshHUD();
     }));
+    this.bind('stage-prev', () => this.selectStage(Math.max(0, this.selectedLevel - 3)));
+    this.bind('stage-next', () => this.selectStage(Math.min(this.progress.data.unlocked, this.selectedLevel + 3)));
     const menuKeyboard = (event: KeyboardEvent) => {
       if (this.mode === 'playing') return;
       const code = event.code;
@@ -94,7 +96,7 @@ export class StreetScene extends Phaser.Scene {
         const direction = code === 'ArrowUp' || code === 'ArrowLeft' ? -1 : 1;
         const target = actions[(index + direction + actions.length) % actions.length];
         target?.focus({ preventScroll: true });
-        if (target?.id.startsWith('stage-')) target.click();
+        if (target?.classList.contains('stage-card')) target.click();
       } else if (code === 'Escape') {
         if (this.mode === 'pause') this.resume();
         else if (this.mode !== 'start') this.showHome();
@@ -103,7 +105,7 @@ export class StreetScene extends Phaser.Scene {
       } else {
         const focused = document.activeElement as HTMLButtonElement;
         // Confirming a selected territory starts it; choosing it already updates selection.
-        if (actions.includes(focused) && !focused.id.startsWith('stage-')) focused.click();
+        if (actions.includes(focused) && !focused.classList.contains('stage-card')) focused.click();
         else {
           if (actions.includes(focused)) focused.click();
           document.getElementById('play')?.click();
@@ -123,6 +125,11 @@ export class StreetScene extends Phaser.Scene {
     const element = document.getElementById(id)!;
     element.addEventListener('click', callback);
     this.handlers.push(() => element.removeEventListener('click', callback));
+  }
+  private selectStage(index: number) {
+    if (this.mode !== 'start') return;
+    document.getElementById(`stage-${index}`)?.click();
+    document.getElementById(`stage-${index}`)?.focus({ preventScroll: true });
   }
   private renderSelection() { const data = this.progress.data; renderStageSelect(this.selectedLevel, data.unlocked, data.levelBest); }
   private clearActors() {
@@ -161,7 +168,7 @@ export class StreetScene extends Phaser.Scene {
     });
     this.items.spawn(base + 395, STREET_BOTTOM - 12, 'score');
     const boss = this.enemies.some(enemy => enemy.kind === 'warden');
-    this.message(boss ? 'O REGENTE · ESQUIVE DAS ÁREAS MARCADAS' : `FASE 0${this.levelIndex + 1} · ARENA 0${this.waves.index + 1} · ${this.level.waves[this.waves.index].name}`, boss ? 3500 : 2300);
+    this.message(boss ? 'O REGENTE · ESQUIVE DAS ÁREAS MARCADAS' : `FASE ${stageNumber(this.levelIndex)} · ARENA 0${this.waves.index + 1} · ${this.level.waves[this.waves.index].name}`, boss ? 3500 : 2300);
     this.audio.play(boss ? 'boss' : 'gate');
   }
   private refreshHUD() {

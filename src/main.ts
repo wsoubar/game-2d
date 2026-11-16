@@ -16,4 +16,15 @@ export const game = new Phaser.Game({
   scene: [StreetScene],
   input: { keyboard: true },
 });
-window.addEventListener('pagehide', () => game.destroy(true), { once: true });
+// Match the frame to the fitted canvas, including the HUD, instead of leaving side gutters.
+const frame = document.querySelector<HTMLElement>('.game-frame')!;
+const viewport = document.querySelector<HTMLElement>('.viewport')!;
+const fitFrame = new ResizeObserver(() => {
+  const width = window.innerWidth > 800 ? `${viewport.clientHeight * 1120 / 600 + 2}px` : '100%';
+  if (frame.style.getPropertyValue('--fitted-width') !== width) {
+    frame.style.setProperty('--fitted-width', width);
+    game.scale.refresh();
+  }
+});
+fitFrame.observe(viewport);
+window.addEventListener('pagehide', () => { fitFrame.disconnect(); game.destroy(true); }, { once: true });

@@ -5,9 +5,11 @@ import { pickupReward } from '../game/utils/pickup';
 import { WaveSystem } from '../game/systems/WaveSystem';
 
 describe('campaign configuration', () => {
-  it('preserves the original stage and provides three complete stages', () => {
-    expect(LEVELS).toHaveLength(3);
+  it('preserves the original stage and provides ten complete stages', () => {
+    expect(LEVELS).toHaveLength(10);
     expect(LEVELS[0].waves).toBe(WAVES);
+    expect(new Set(LEVELS.map(level => level.id)).size).toBe(10);
+    expect(new Set(LEVELS.map(level => level.theme)).size).toBe(10);
     for (const level of LEVELS) {
       expect(level.waves).toHaveLength(3);
       const waves = new WaveSystem(level.waves.map(wave => wave.enemies.length));
@@ -22,9 +24,9 @@ describe('campaign configuration', () => {
       });
     }
   });
-  it('reserves the boss for the last arena of the final stage', () => {
+  it('keeps the original boss encounter and adds the final confrontation in stage ten', () => {
     const encounters = LEVELS.flatMap((level, stage) => level.waves.flatMap((wave, arena) => wave.enemies.filter(kind => kind === 'warden').map(() => [stage, arena])));
-    expect(encounters).toEqual([[2, 2]]);
+    expect(encounters).toEqual([[2, 2], [9, 2]]);
     expect(new Set(LEVELS.flatMap(level => level.waves.flatMap(wave => wave.enemies))).size).toBe(4);
   });
 });
